@@ -1,5 +1,6 @@
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
+from flask_restful import Api , Resource , reqparse , fields
 
 app = Flask(__name__)
 
@@ -7,6 +8,9 @@ app = Flask(__name__)
 # database.db is the name of the database
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///database.db"
 db = SQLAlchemy(app)
+
+# create a restful api (wraps your Flask app to add RESTful capabilities)
+api = Api(app)
 
 # create a model
 class UserModel(db.Model):
@@ -16,6 +20,22 @@ class UserModel(db.Model):
 
     def __repr__(self):
         return f"User :{self.username} , Email :{self.email}"
+
+# This is a parser for incoming POST/PUT requests.
+user_args = reqparse.RequestParser()
+user_args.add_argument("username", type=str, required=True, help="username is required")
+user_args.add_argument("email", type=str, required=True, help="email is required")
+
+
+# creating a resource 
+class Users(Resource):
+    def get(self):
+        users = UserModel.query.all()
+        return users
+
+# adding a resource to api       
+api.add_resource(Users, "/users")
+
 
 # create a route
 @app.route("/")
