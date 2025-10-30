@@ -1,6 +1,6 @@
-from flask import Flask
+from flask import Flask , abort
 from flask_sqlalchemy import SQLAlchemy
-from flask_restful import Api , Resource , reqparse , fields , marshal_with , marshal
+from flask_restful import Api , Resource , reqparse , fields , marshal_with  
 
 app = Flask(__name__)
 
@@ -31,7 +31,6 @@ userFields = {
     "id" : fields.Integer,
     "username" : fields.String,
     "email" : fields.String,
-    "message" : fields.String
 }
 
 # creating a resource 
@@ -41,6 +40,7 @@ class Users(Resource):
         users = UserModel.query.all()
         return users
     
+    @marshal_with(userFields)
     def post(self):
         args = user_args.parse_args() # get the arguments and parse them
         username = args["username"]
@@ -48,9 +48,9 @@ class Users(Resource):
 
         # Check if username or email already exists
         if UserModel.query.filter((UserModel.username == username) | (UserModel.email == email)).first():
-            return {"message": "Username or email already exists"}, 400
+            abort(400 , "User already exists")
     
-        user = UserModel(username, email ) # create a new user
+        user = UserModel(username = username, email = email ) # create a new user
 
         # add the user to the database
         db.session.add(user)
@@ -59,10 +59,58 @@ class Users(Resource):
         # return the users
         users = UserModel.query.all()
         
-        return marshal(users ,userFields) ,  201
+        return users  ,  201
+
+class User(Resource):
+    @marshal_with(userFields)
+    def get(self, id):
+        user = UserModel.query.filter_by(id = id).first()
+        if not user:
+            abort(404 , "User not found")
+        return user
+    
+    @marshal_with(userFields)
+    def patch(self , id):
+        args = user_args.parse_args()
+
+        # get the user from the database
+        user = UserModel.query.filter_by(id = id).first()
+        # check if the user exists
+        if not user:
+            abort(404 , "User not found")
+        
+        # update the user
+        user.username = args["username"]
+        user.email = args["email"]
+
+        # commit the changes to the database
+        db.session.commit()
+
+        # return the user
+        return user
+    
+    
+    @marshal_with(userFields)
+    def delete(self , id):
+        # get the user from the database
+        user = UserModel.query.filter_by(id = id).first()
+        # check if the user exists
+        if not user:
+            abort(404 , "User not found")
+        
+        # delete the user
+        db.session.delete(user)
+        db.session.commit()
+
+        users = UserModel.query.all()
+
+        # return the user
+        return users
+
 
 # adding a resource to api       
 api.add_resource(Users, "/users")
+api.add_resource(User, "/users/<int:id>")
 
 
 # create a route
