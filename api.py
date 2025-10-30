@@ -1,6 +1,6 @@
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
-from flask_restful import Api , Resource , reqparse , fields
+from flask_restful import Api , Resource , reqparse , fields , marshal_with , marshal
 
 app = Flask(__name__)
 
@@ -26,12 +26,40 @@ user_args = reqparse.RequestParser()
 user_args.add_argument("username", type=str, required=True, help="username is required")
 user_args.add_argument("email", type=str, required=True, help="email is required")
 
+# define the fields foe user
+userFields = {
+    "id" : fields.Integer,
+    "username" : fields.String,
+    "email" : fields.String,
+    "message" : fields.String
+}
 
 # creating a resource 
 class Users(Resource):
+    @marshal_with(userFields)
     def get(self):
         users = UserModel.query.all()
         return users
+    
+    def post(self):
+        args = user_args.parse_args() # get the arguments and parse them
+        username = args["username"]
+        email = args["email"]
+
+        # Check if username or email already exists
+        if UserModel.query.filter((UserModel.username == username) | (UserModel.email == email)).first():
+            return {"message": "Username or email already exists"}, 400
+    
+        user = UserModel(username, email ) # create a new user
+
+        # add the user to the database
+        db.session.add(user)
+        db.session.commit()
+
+        # return the users
+        users = UserModel.query.all()
+        
+        return marshal(users ,userFields) ,  201
 
 # adding a resource to api       
 api.add_resource(Users, "/users")
